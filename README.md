@@ -7,7 +7,7 @@ The official .NET client for the [Postilio](https://postilio.eu) API: European t
 | `Postilio.Client` | The API client: send and schedule email, send test emails, read messages and usage, manage domains, suppressions and webhooks, verify webhook signatures. `services.AddPostilio(...)` for dependency injection. |
 | `Postilio.Client.AspNetCore` | Sends ASP.NET Core Identity's email (confirmation links, password resets) through Postilio. |
 
-Both target .NET 8 and .NET 10, are trimming- and native-AOT-compatible, and depend on nothing but
+Both target .NET 10, are trimming- and native-AOT-compatible, and depend on nothing but
 `Microsoft.Extensions.Http` (and, for the second, ASP.NET Core).
 
 > A pre-release, like the API it follows (alpha). See [CHANGELOG.md](CHANGELOG.md).
@@ -132,6 +132,13 @@ var email = await postilio.GetEmailAsync(test.Id, ct); // Via is "test_mail"
 // A live key with the usage:read scope; the current month when you leave it out.
 var usage = await postilio.GetUsageAsync("2026-10", ct);
 Console.WriteLine($"{usage.Project.Billable} billable, plan {usage.Organization.Plan}: {usage.Organization.State}");
+
+// What went wrong in the last 24 hours (or "7d"), per status and reason, never with an address; needs emails:read.
+var problems = await postilio.GetEmailProblemsAsync("24h", cancellationToken: ct);
+foreach (var group in problems.Data)
+{
+    Console.WriteLine($"{group.Messages} {group.Status} ({group.Reason}), e.g. {string.Join(", ", group.Examples)}");
+}
 ```
 
 ## Sending safely twice: idempotency
@@ -201,7 +208,8 @@ retries off, for instance when you prefer your own resilience handler; do not ad
 ## Domains, suppressions and webhooks
 
 These need a live key with the matching scope (`domains:manage`, `suppressions:manage`, `webhooks:manage`). Listing and
-getting domains needs only `domains:read` (or `domains:manage`), which a test key may carry too.
+getting needs only the read scope (`domains:read`, `suppressions:read`, `webhooks:read`, or the manage one); a test key
+may carry `domains:read` too.
 
 ```csharp
 var domain = await postilio.CreateDomainAsync(new CreateDomainRequest { Name = "mail.example.com" });
@@ -212,12 +220,15 @@ foreach (var record in domain.Records)
 domain = await postilio.CheckDomainAsync(domain.Id); // once DNS is in place
 // Postilio publishes the record your DKIM CNAME points to itself; a pending domain whose own records are found waits for it
 if (domain.PlatformKey?.Status == PlatformKeyStatuses.Failed) { /* Postilio's team is on it; nothing to do on your side */ }
+// partially_verified sends like verified: test for both
+var canSend = domain.Status is DomainStatuses.Verified or DomainStatuses.PartiallyVerified;
 
 var page = await postilio.ListSuppressionsAsync(reason: SuppressionReasons.HardBounce, limit: 100);
 while (page.Next is { } next)
 {
     page = await postilio.ListSuppressionsAsync(reason: SuppressionReasons.HardBounce, before: next, limit: 100);
 }
+var suppressed = (await postilio.ListSuppressionsAsync(address: "ada@example.org")).Data.Count > 0;
 
 var created = await postilio.CreateWebhookEndpointAsync(new CreateWebhookEndpointRequest
 {
@@ -229,8 +240,9 @@ var created = await postilio.CreateWebhookEndpointAsync(new CreateWebhookEndpoin
 
 Statuses, reasons and event types are strings with constants (`EmailStatuses`, `EmailEventReasons`, `DomainStatuses`,
 …), since Postilio may add values. A domain's `Dmarc` says how its DMARC record looks at the last check (advice only:
-sending never depends on it). An endpoint gets the `scheduled` and `canceled` events only when you add them to its
-`Events`.
+sending never depends on it). A domain that Postilio offers the move to its new record names lists the records to add in
+`NewRecords`, and a record to change carries `NewName`/`NewValue`. An endpoint gets the `scheduled`, `canceled` and
+`inbound` events only when you add them to its `Events`.
 
 ## Receiving webhooks
 
@@ -259,6 +271,11 @@ app.MapPost("/hooks/postilio", async (HttpRequest request, CancellationToken ct)
     return Results.NoContent();
 });
 ```
+
+An `inbound.received.v1` event (inbound mail, an invite-only preview) is read into `webhook.Inbound`, with the envelope,
+headers, text and html, attachment metadata, and the SPF/DKIM/DMARC results; `webhook.Data` is empty then. It is
+untrusted input: trust `Inbound.From` only when `Inbound.Auth.Dmarc?.Result` is `pass`, and never show `Inbound.Html`
+without sanitizing it.
 
 ## ASP.NET Core Identity
 

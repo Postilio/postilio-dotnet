@@ -139,7 +139,7 @@ public sealed class PostilioClientTests
               "month": "2026-10", "final": false, "resetsAt": "2026-11-01T00:00:00+00:00",
               "organization": { "plan": "growth", "state": "warning" },
               "project": { "id": "0199b3c0-6f3a-7d2e-9a41-2c8e5d7f1a20", "billable": 12040, "accepted": 12101, "suppressed": 61,
-                           "delivered": 11950, "bounced": 88, "complained": 2 },
+                           "delivered": 11950, "bounced": 88, "complained": 2, "received": 14 },
               "apiKey": { "id": "0199b3c4-2b71-7c05-8e6d-5a9f3c1e7b42", "accepted": 8020, "sent": 7981, "suppressed": 39,
                           "delivered": 7915, "bounced": 64, "complained": 2 }
             }
@@ -150,6 +150,7 @@ public sealed class PostilioClientTests
         Assert.Equal("https://api.postilio.eu/v1/usage?month=2026-10", _http.Requests[0].Request.RequestUri?.ToString());
         Assert.Equal("warning", usage.Organization.State);
         Assert.Equal(12040, usage.Project.Billable);
+        Assert.Equal(14, usage.Project.Received);
         Assert.Equal(7981, usage.ApiKey.Sent);
         Assert.Equal(new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), usage.ResetsAt);
     }
@@ -161,14 +162,17 @@ public sealed class PostilioClientTests
         _http.Answer(HttpStatusCode.OK, $$$"""
             {"id":"{{{id}}}","name":"mail.example.com","status":"verified","checkedAt":"2026-10-07T10:00:00Z","records":[],
              "createdAt":"2026-10-01T10:00:00Z","addedBy":null,"failingSince":null,"sent30d":0,
-             "dmarc":{"status":"monitoring","policyDomain":"mail.example.com","records":["v=DMARC1; p=none"],"issues":["no_reports"]}}
+             "dmarc":{"status":"monitoring","policyDomain":"mail.example.com","records":["v=DMARC1; p=quarantine; t=y"],"issues":["no_reports"],
+                      "policy":"none","testing":true}}
             """);
 
         var domain = await Client().GetDomainAsync(id, TestContext.Current.CancellationToken);
 
+        Assert.Equal("none", domain.Dmarc?.Policy);
+        Assert.True(domain.Dmarc?.Testing);
         Assert.Equal("monitoring", domain.Dmarc?.Status);
         Assert.Equal("mail.example.com", domain.Dmarc?.PolicyDomain);
-        Assert.Equal(["v=DMARC1; p=none"], domain.Dmarc?.Records);
+        Assert.Equal(["v=DMARC1; p=quarantine; t=y"], domain.Dmarc?.Records);
         Assert.Equal(["no_reports"], domain.Dmarc?.Issues);
     }
 
@@ -190,6 +194,59 @@ public sealed class PostilioClientTests
     }
 
     [Fact]
+    public async Task GetDomainAsync_DomainMigration_IsRead()
+    {
+        var id = Guid.NewGuid();
+        _http.Answer(HttpStatusCode.OK, $$$"""
+            {"id":"{{{id}}}","name":"mail.example.com","status":"partially_verified","checkedAt":"2026-12-01T10:00:00Z",
+             "checkFailedAt":"2026-12-01T10:05:00Z","createdAt":"2026-10-01T10:00:00Z","addedBy":null,"failingSince":null,"sent30d":0,
+             "records":[{"type":"CNAME","name":"pst202610._domainkey.mail.example.com","value":"pst202610.ft6sub3lbo.dkim.postilio.eu",
+                         "status":"found","newName":"pst1._domainkey.mail.example.com","newValue":"pst1.ft6sub3lbo.dkim.pstlmta.net"}],
+             "newRecords":[{"type":"CNAME","name":"pst2._domainkey.mail.example.com","value":"pst2.ft6sub3lbo.dkim.pstlmta.net","status":"missing"}]}
+            """);
+
+        var domain = await Client().GetDomainAsync(id, TestContext.Current.CancellationToken);
+
+        Assert.Equal(DomainStatuses.PartiallyVerified, domain.Status);
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 10, 5, 0, TimeSpan.Zero), domain.CheckFailedAt);
+        var record = Assert.Single(domain.Records);
+        Assert.Equal("pst1._domainkey.mail.example.com", record.NewName);
+        Assert.Equal("pst1.ft6sub3lbo.dkim.pstlmta.net", record.NewValue);
+        Assert.Equal("pst2._domainkey.mail.example.com", Assert.Single(domain.NewRecords ?? []).Name);
+    }
+
+    [Fact]
+    public async Task GetEmailProblemsAsync_DocsExample_IsReadIntoTypedProperties()
+    {
+        _http.Answer(HttpStatusCode.OK, """
+            {
+              "period": "7d",
+              "from": "2026-10-16T00:00:00+00:00",
+              "to": "2026-10-22T14:05:09+00:00",
+              "domain": null,
+              "data": [
+                {
+                  "status": "bounced",
+                  "reason": "recipient_rejected",
+                  "messages": 12,
+                  "byDomain": [{ "domain": "mail.example.com", "messages": 12 }],
+                  "examples": ["01929a3c-5e1f-7a4b-9c2d-3e4f5a6b7c8d"]
+                }
+              ]
+            }
+            """);
+
+        var problems = await Client().GetEmailProblemsAsync("7d", "mail.example.com", TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://api.postilio.eu/v1/emails/problems?period=7d&domain=mail.example.com", _http.Requests[0].Request.RequestUri?.AbsoluteUri);
+        Assert.Equal(new DateTimeOffset(2026, 10, 16, 0, 0, 0, TimeSpan.Zero), problems.From);
+        var group = Assert.Single(problems.Data);
+        Assert.Equal(EmailStatuses.Bounced, group.Status);
+        Assert.Equal(12, Assert.Single(group.ByDomain).Messages);
+        Assert.Equal([Guid.Parse("01929a3c-5e1f-7a4b-9c2d-3e4f5a6b7c8d")], group.Examples);
+    }
+
+    [Fact]
     public async Task UpdateWebhookEndpointAsync_FieldsLeftNull_AreNotSent()
     {
         var id = Guid.NewGuid();
@@ -208,9 +265,9 @@ public sealed class PostilioClientTests
         var before = Guid.NewGuid();
         _http.Answer(HttpStatusCode.OK, """{"data":[],"next":null}""");
 
-        await Client().ListSuppressionsAsync("ada+test@example.com", SuppressionReasons.HardBounce, before, 20, TestContext.Current.CancellationToken);
+        await Client().ListSuppressionsAsync("ada+test@example.com", SuppressionReasons.HardBounce, before, 20, "Ada@Example.com", TestContext.Current.CancellationToken);
 
-        Assert.Equal($"https://api.postilio.eu/v1/suppressions?q=ada%2Btest%40example.com&reason=hard_bounce&before={before}&limit=20",
+        Assert.Equal($"https://api.postilio.eu/v1/suppressions?q=ada%2Btest%40example.com&reason=hard_bounce&before={before}&limit=20&address=Ada%40Example.com",
             _http.Requests[0].Request.RequestUri?.AbsoluteUri);
     }
 
