@@ -4,7 +4,7 @@ Thank you for helping. Open an issue before a large change, so we can agree on t
 
 ## Build and test
 
-You need the .NET 10 SDK and the .NET 8 runtime (the tests run on both targets).
+You need the .NET 10 SDK.
 
 ```sh
 ./build.sh

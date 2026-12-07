@@ -81,6 +81,17 @@ public sealed class PostilioClient
         SendAsync(HttpMethod.Get, $"v1/emails/{id}", null, PostilioJsonContext.Default.EmailDetails, cancellationToken);
 
     /// <summary>
+    /// Counts the messages of the last 24 hours or 7 days that are deferred, bounced, complained or expired now, per
+    /// status and reason, with the count per sender domain and up to 5 example ids. Never lists a recipient. Needs the
+    /// <c>emails:read</c> scope; a test key counts only test messages, a live key only live ones.
+    /// </summary>
+    /// <param name="period"><c>24h</c> (the default when null) or <c>7d</c>.</param>
+    /// <param name="domain">Only the messages from this sender domain.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task<EmailProblems> GetEmailProblemsAsync(string? period = null, string? domain = null, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Get, "v1/emails/problems" + Query(("period", period), ("domain", domain)), null, PostilioJsonContext.Default.EmailProblems, cancellationToken);
+
+    /// <summary>
     /// Cancels a message sent with <see cref="SendEmailRequest.SendAt"/> while it waits: it becomes <c>canceled</c> and
     /// its content is deleted. Needs the <c>emails:send</c> scope. Once it is on its way, or for a message that was never
     /// scheduled, it throws a <see cref="PostilioConflictException"/> (<c>email_not_scheduled</c>).
@@ -132,16 +143,17 @@ public sealed class PostilioClient
         SendAsync(HttpMethod.Post, $"v1/domains/{id}/check", null, PostilioJsonContext.Default.DomainResponse, cancellationToken);
 
     /// <summary>
-    /// Lists suppressed addresses, newest first. Needs <c>suppressions:manage</c>. For the next page pass the answer's
-    /// <see cref="SuppressionList.Next"/> as <paramref name="before"/>.
+    /// Lists suppressed addresses, newest first. Needs <c>suppressions:read</c> or <c>suppressions:manage</c>. For the
+    /// next page pass the answer's <see cref="SuppressionList.Next"/> as <paramref name="before"/>.
     /// </summary>
     /// <param name="q">Part of an address.</param>
     /// <param name="reason">See <see cref="SuppressionReasons"/>.</param>
     /// <param name="before">The <see cref="SuppressionList.Next"/> of the previous page.</param>
     /// <param name="limit">1 to 100; 50 by default.</param>
+    /// <param name="address">One whole address, in any case: the list then holds its entry, or nothing when it isn't suppressed.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    public Task<SuppressionList> ListSuppressionsAsync(string? q = null, string? reason = null, Guid? before = null, int? limit = null, CancellationToken cancellationToken = default) =>
-        SendAsync(HttpMethod.Get, "v1/suppressions" + Query(("q", q), ("reason", reason), ("before", before?.ToString()), ("limit", limit?.ToString(CultureInfo.InvariantCulture))),
+    public Task<SuppressionList> ListSuppressionsAsync(string? q = null, string? reason = null, Guid? before = null, int? limit = null, string? address = null, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Get, "v1/suppressions" + Query(("q", q), ("reason", reason), ("before", before?.ToString()), ("limit", limit?.ToString(CultureInfo.InvariantCulture)), ("address", address)),
             null, PostilioJsonContext.Default.SuppressionList, cancellationToken);
 
     /// <summary>Puts an address on the suppression list, with the reason <c>manual</c>. Needs <c>suppressions:manage</c>.</summary>
@@ -159,7 +171,7 @@ public sealed class PostilioClient
     public Task DeleteSuppressionAsync(Guid id, RemoveSuppressionRequest? request = null, CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Delete, $"v1/suppressions/{id}", request is null ? null : Json(request, PostilioJsonContext.Default.RemoveSuppressionRequest), cancellationToken);
 
-    /// <summary>Lists the project's webhook endpoints. Needs <c>webhooks:manage</c>.</summary>
+    /// <summary>Lists the project's webhook endpoints. Needs <c>webhooks:read</c> or <c>webhooks:manage</c>.</summary>
     public Task<WebhookEndpointList> ListWebhookEndpointsAsync(CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Get, "v1/webhooks", null, PostilioJsonContext.Default.WebhookEndpointList, cancellationToken);
 
@@ -171,7 +183,7 @@ public sealed class PostilioClient
             PostilioJsonContext.Default.CreatedWebhookEndpoint, cancellationToken);
     }
 
-    /// <summary>Gets a webhook endpoint. Needs <c>webhooks:manage</c>.</summary>
+    /// <summary>Gets a webhook endpoint. Needs <c>webhooks:read</c> or <c>webhooks:manage</c>.</summary>
     public Task<WebhookEndpointResponse> GetWebhookEndpointAsync(Guid id, CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Get, $"v1/webhooks/{id}", null, PostilioJsonContext.Default.WebhookEndpointResponse, cancellationToken);
 
@@ -195,7 +207,7 @@ public sealed class PostilioClient
     public Task<WebhookDeliveryResponse> SendWebhookTestEventAsync(Guid id, CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Post, $"v1/webhooks/{id}/test", null, PostilioJsonContext.Default.WebhookDeliveryResponse, cancellationToken);
 
-    /// <summary>Lists an endpoint's deliveries, newest first. Needs <c>webhooks:manage</c>.</summary>
+    /// <summary>Lists an endpoint's deliveries, newest first. Needs <c>webhooks:read</c> or <c>webhooks:manage</c>.</summary>
     /// <param name="id">The endpoint.</param>
     /// <param name="status">See <see cref="WebhookDeliveryStatuses"/>.</param>
     /// <param name="before">The <see cref="WebhookDeliveryList.Next"/> of the previous page.</param>

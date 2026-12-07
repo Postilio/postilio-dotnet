@@ -22,6 +22,14 @@ public sealed class SpecTests
     private static readonly HashSet<string> Extensions = ["HttpValidationProblemDetails.traceId"];
     private static readonly NullabilityInfoContext Nullability = new();
 
+    // The inbound API is in an invite-only preview and may still change; the client follows once it opens (POS-351).
+    private const string DeferredPathPrefix = "/v1/inbound";
+    private static readonly HashSet<string> DeferredSchemas =
+    [
+        "CreateInboundDomainRequest", "CreateInboundRouteRequest", "InboundDomainList", "InboundDomainResponse", "InboundMessageDetail",
+        "InboundMessageList", "InboundMessageResponse", "InboundRouteList", "InboundRouteResponse", "JsonElement", "UpdateInboundRouteRequest",
+    ];
+
     [Fact]
     public void Copy_MatchesItsFingerprint()
     {
@@ -33,14 +41,15 @@ public sealed class SpecTests
     [Fact]
     public void Client_HasOneMethodPerOperation()
     {
-        var operations = Spec["paths"]?.AsObject().SelectMany(p => p.Value?.AsObject() ?? []).Select(o => (string?)o.Value?["operationId"]).Order();
+        var operations = Spec["paths"]?.AsObject().Where(p => !p.Key.StartsWith(DeferredPathPrefix, StringComparison.Ordinal))
+            .SelectMany(p => p.Value?.AsObject() ?? []).Select(o => (string?)o.Value?["operationId"]).Order();
         var methods = typeof(PostilioClient).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(m => m.Name[..^"Async".Length]).Distinct().Order();
 
         Assert.Equal(operations, methods);
     }
 
-    public static TheoryData<string> SchemaNames() => [.. Schemas.Select(s => s.Key)];
+    public static TheoryData<string> SchemaNames() => [.. Schemas.Select(s => s.Key).Where(s => !DeferredSchemas.Contains(s))];
 
     [Theory, MemberData(nameof(SchemaNames))]
     public void Schema_HasATypeWithTheSameFields(string schema)

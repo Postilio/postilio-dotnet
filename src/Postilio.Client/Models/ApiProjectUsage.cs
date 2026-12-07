@@ -23,4 +23,7 @@ public sealed class ApiProjectUsage
 
     /// <summary>Complaints in the month.</summary>
     public long Complained { get; init; }
+
+    /// <summary>Inbound mail received in the month, which counts in the monthly volume like a sent message; null when the organization does not receive mail.</summary>
+    public long? Received { get; init; }
 }

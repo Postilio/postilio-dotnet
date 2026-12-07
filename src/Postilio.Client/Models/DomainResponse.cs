@@ -15,8 +15,17 @@ public sealed class DomainResponse
     /// <summary>When the records were last checked; null before the first check.</summary>
     public DateTimeOffset? CheckedAt { get; init; }
 
+    /// <summary>When the last check got no answer from DNS, so the status and records are from <see cref="CheckedAt"/>; null when it got its answers.</summary>
+    public DateTimeOffset? CheckFailedAt { get; init; }
+
     /// <summary>The records to create, each with its own status.</summary>
     public IReadOnlyList<DnsRecord> Records { get; init; } = [];
+
+    /// <summary>
+    /// Only while Postilio offers the domain the move to its new record names: the records the move adds, which do not
+    /// exist yet. Not needed to send; null otherwise.
+    /// </summary>
+    public IReadOnlyList<DnsRecord>? NewRecords { get; init; }
 
     /// <summary>When it was added.</summary>
     public DateTimeOffset CreatedAt { get; init; }

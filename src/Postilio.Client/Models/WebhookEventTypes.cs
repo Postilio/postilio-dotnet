@@ -35,4 +35,11 @@ public static class WebhookEventTypes
 
     /// <summary>A scheduled message will not be sent; <see cref="Webhooks.WebhookEventData.Reason"/> says why.</summary>
     public const string Canceled = EmailStatuses.Canceled;
+
+    /// <summary>
+    /// A message arrived at one of your inbound routes (<c>inbound.received.v1</c>, read into
+    /// <see cref="Webhooks.WebhookEvent.Inbound"/>). Inbound mail is in an invite-only preview; the event is not in a new
+    /// endpoint's default selection.
+    /// </summary>
+    public const string Inbound = "inbound";
 }
