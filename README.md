@@ -15,7 +15,7 @@ Both target .NET 10, are trimming- and native-AOT-compatible, and depend on noth
 ## Install
 
 ```sh
-dotnet add package Postilio.Client
+dotnet add package Postilio.Client --prerelease
 ```
 
 ## Quickstart

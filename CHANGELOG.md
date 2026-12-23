@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The README's install command asks for a pre-release; without `--prerelease` NuGet finds no version to add.
 - `WebhookEvent.Parse` threw a `JsonException` (`Path: $.data.to`) on an `inbound.received.v1` event, whose `to` is a
   list of addresses. That event is now read into `WebhookEvent.Inbound` (`InboundReceivedData`: envelope, addresses,
   headers, text and html, attachment metadata, `Auth` with SPF/DKIM/DMARC/ARC, `Spam`); `Data` is empty for it.
