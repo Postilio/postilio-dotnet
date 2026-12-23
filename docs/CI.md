@@ -4,7 +4,7 @@ Two workflows, both on GitHub's standard hosted runners. The repository is publi
 
 | Workflow | When | What |
 |---|---|---|
-| [`build.yml`](../.github/workflows/build.yml) | every push to `main` and every pull request | `./build.sh`: build with warnings as errors, tests on net8.0 and net10.0, pack, package check; the packages as an artifact |
+| [`build.yml`](../.github/workflows/build.yml) | every push to `main` and every pull request | `./build.sh`: build with warnings as errors, tests on net10.0, pack, package check; the packages as an artifact |
 | [`release.yml`](../.github/workflows/release.yml) | a pushed tag `v*` | the same, then publishes to nuget.org and creates the GitHub release (see [RELEASING.md](RELEASING.md)) |
 
 Actions are pinned to a commit SHA, with the version as a comment; update them together with the comment.

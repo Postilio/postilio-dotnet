@@ -50,5 +50,6 @@ CA, for a yearly fee; it is optional. Commits and tags are signed already.
 
 ## Support window
 
-The packages target .NET 8 (LTS, supported by Microsoft until 10 November 2026) and .NET 10 (LTS). Drop .NET 8 in the
-first minor release after its end of support, and add the next LTS when it ships.
+The packages target .NET 10 (LTS). .NET 8 was dropped after its end of support on 10 November 2026. Drop a version in
+the first minor release after its end of support, and add the next LTS when it ships. Dropping a target is a breaking
+change for package validation: suppress it on purpose in `CompatibilitySuppressions.xml` (`PKV006`).

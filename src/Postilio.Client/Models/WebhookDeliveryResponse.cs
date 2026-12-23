@@ -9,7 +9,7 @@ public sealed class WebhookDeliveryResponse
     /// <summary>The event id: the <c>webhook-id</c> header.</summary>
     public Guid EventId { get; init; }
 
-    /// <summary>The event type, such as <c>email.delivered.v1</c>.</summary>
+    /// <summary>The event type, such as <c>email.delivered.v1</c> or <c>inbound.received.v1</c>.</summary>
     public string Type { get; init; } = string.Empty;
 
     /// <summary>The message the event is about; null for a test event.</summary>
@@ -30,7 +30,10 @@ public sealed class WebhookDeliveryResponse
     /// <summary>The status code of the last attempt, if the endpoint answered.</summary>
     public int? LastStatusCode { get; init; }
 
-    /// <summary>Why the last attempt failed.</summary>
+    /// <summary>
+    /// Why the last attempt failed: <c>timeout</c>, <c>connection_failed</c>, <c>redirect_not_followed</c>,
+    /// <c>payload_too_large</c>, or <c>content_expired</c> for an inbound message whose content went before it was sent.
+    /// </summary>
     public string? LastError { get; init; }
 
     /// <summary>How long the last attempt took.</summary>

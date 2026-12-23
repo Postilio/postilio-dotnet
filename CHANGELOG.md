@@ -6,6 +6,34 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `WebhookEvent.Parse` threw a `JsonException` (`Path: $.data.to`) on an `inbound.received.v1` event, whose `to` is a
+  list of addresses. That event is now read into `WebhookEvent.Inbound` (`InboundReceivedData`: envelope, addresses,
+  headers, text and html, attachment metadata, `Auth` with SPF/DKIM/DMARC/ARC, `Spam`); `Data` is empty for it.
+
+### Added
+
+- `GetEmailProblemsAsync`: the deferred, bounced, complained and expired messages of the last 24 hours or 7 days, per
+  status and reason (`EmailProblems`, `EmailProblemGroup`, `DomainCount`).
+- `ListSuppressionsAsync(address: …)`: look up one whole address.
+- `DomainStatuses.PartiallyVerified`: the domain sends as verified while the DKIM record of its second selector is not
+  found yet. Code that tests for `Verified` alone sees such a domain as not verified.
+- `DomainResponse.CheckFailedAt` and, for the move to Postilio's new record names, `DomainResponse.NewRecords` and
+  `DnsRecord.NewName`/`NewValue`.
+- `DmarcCheck.Policy` and `DmarcCheck.Testing`; `ApiProjectUsage.Received` (inbound mail in the month).
+- `WebhookEventTypes.Inbound`.
+- Doc comments name the read scopes `suppressions:read` and `webhooks:read`, and `content_expired` as a delivery error.
+
+### Changed
+
+- **Breaking:** the packages target .NET 10 only; .NET 8 went out of support on 10 November 2026.
+  `Microsoft.Extensions.Http` is now 10.0.15.
+- **Breaking:** `ListSuppressionsAsync` takes `address` before the `CancellationToken`; recompile against this version.
+- The copy of the `/v1` document follows fingerprint
+  `04b0ad201985ddb90bfc723ef3c58ca9c6c30d48518668fbd4d3defc0f0532b0`. Its inbound API (`/v1/inbound/...`, an
+  invite-only preview) is not in the client yet; `SpecTests` leave those operations and schemas out until it is.
+
 ## [0.4.0-alpha.1] - 2026-10-15
 
 ### Added

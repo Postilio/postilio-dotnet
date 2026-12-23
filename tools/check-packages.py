@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 directory, version = Path(sys.argv[1]), sys.argv[2]
-targets = ["net8.0", "net10.0"]
+targets = ["net10.0"]
 secret = re.compile(rb"pk_(live|test)_[A-Za-z0-9]{32}|whsec_[A-Za-z0-9+/]{20,}")
 expected = {
     "Postilio.Client": {"Microsoft.Extensions.Http"},

@@ -9,6 +9,7 @@ namespace Postilio.Http;
 [JsonSerializable(typeof(SendEmailRequest))]
 [JsonSerializable(typeof(SendEmailResponse))]
 [JsonSerializable(typeof(EmailDetails))]
+[JsonSerializable(typeof(EmailProblems))]
 [JsonSerializable(typeof(TestEmailRequest))]
 [JsonSerializable(typeof(TestEmailResponse))]
 [JsonSerializable(typeof(ApiUsage))]
@@ -29,5 +30,7 @@ namespace Postilio.Http;
 [JsonSerializable(typeof(WebhookDeliveryList))]
 [JsonSerializable(typeof(ErrorResponse))]
 [JsonSerializable(typeof(HttpValidationProblemDetails))]
-[JsonSerializable(typeof(WebhookEvent))]
+[JsonSerializable(typeof(WebhookEnvelope))]
+[JsonSerializable(typeof(WebhookEventData))]
+[JsonSerializable(typeof(InboundReceivedData))]
 internal sealed partial class PostilioJsonContext : JsonSerializerContext;
