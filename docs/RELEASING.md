@@ -1,9 +1,9 @@
 # Releasing
 
 A release is a pushed tag `v<version>`: [`release.yml`](../.github/workflows/release.yml) builds, tests and packs, pushes
-both packages to nuget.org through trusted publishing, and creates the GitHub release. Nothing is published yet.
+both packages to nuget.org through trusted publishing, and creates the GitHub release.
 
-## Once, before the first release
+## Once, before the first release (done)
 
 1. **A nuget.org account** for the owner: sign in on nuget.org with a Microsoft account, with two-factor authentication.
 2. **The organization `Postilio`**: your name (top right) → *Manage Organizations…* → *Add new organization*. Its e-mail

@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0-alpha.1] - 2026-12-23
+
 ### Fixed
 
 - `WebhookEvent.Parse` threw a `JsonException` (`Path: $.data.to`) on an `inbound.received.v1` event, whose `to` is a
@@ -14,6 +16,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The inbound API (`/v1/inbound`, an invite-only preview; scopes `inbound:read` and `inbound:manage`):
+  - receiving domains: `ListReceivingDomainsAsync`, `AddReceivingDomainAsync`, `GetReceivingDomainAsync`,
+    `RemoveReceivingDomainAsync`, `CheckReceivingDomainAsync`;
+  - routes: `ListInboundRoutesAsync`, `CreateInboundRouteAsync`, `GetInboundRouteAsync`, `UpdateInboundRouteAsync`,
+    `DeleteInboundRouteAsync`;
+  - received messages: `ListInboundMessagesAsync`, `GetInboundMessageAsync` (its `Content` is the event's
+    `InboundReceivedData`), `GetInboundAttachmentAsync`, `GetInboundRawAsync`, `RedeliverInboundMessageAsync`,
+    `DeleteInboundContentAsync`.
+- Constants for its values: `InboundDomainStatuses`, `InboundRouteMatches`, `InboundRouteActions`, `InboundSpamActions`,
+  `InboundMessageStatuses`.
+- `PostilioErrorCodes` for its 14 error codes: `InboundNotInPlan` (403), `InboundContentDeleted` (410), the `Inbound…`
+  codes of a 409 or 422, `WebhookEndpointNotFound` and `WebhookEndpointModeMismatch` (422).
 - `GetEmailProblemsAsync`: the deferred, bounced, complained and expired messages of the last 24 hours or 7 days, per
   status and reason (`EmailProblems`, `EmailProblemGroup`, `DomainCount`).
 - `ListSuppressionsAsync(address: …)`: look up one whole address.
@@ -31,8 +45,7 @@ All notable changes to this project are documented here. The format follows
   `Microsoft.Extensions.Http` is now 10.0.15.
 - **Breaking:** `ListSuppressionsAsync` takes `address` before the `CancellationToken`; recompile against this version.
 - The copy of the `/v1` document follows fingerprint
-  `04b0ad201985ddb90bfc723ef3c58ca9c6c30d48518668fbd4d3defc0f0532b0`. Its inbound API (`/v1/inbound/...`, an
-  invite-only preview) is not in the client yet; `SpecTests` leave those operations and schemas out until it is.
+  `04b0ad201985ddb90bfc723ef3c58ca9c6c30d48518668fbd4d3defc0f0532b0`; every operation in it has a method.
 
 ## [0.4.0-alpha.1] - 2026-10-15
 

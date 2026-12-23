@@ -4,7 +4,7 @@ The official .NET client for the [Postilio](https://postilio.eu) API: European t
 
 | Package | What |
 |---|---|
-| `Postilio.Client` | The API client: send and schedule email, send test emails, read messages and usage, manage domains, suppressions and webhooks, verify webhook signatures. `services.AddPostilio(...)` for dependency injection. |
+| `Postilio.Client` | The API client: send and schedule email, send test emails, read messages and usage, manage domains, suppressions and webhooks, receive inbound mail, verify webhook signatures. `services.AddPostilio(...)` for dependency injection. |
 | `Postilio.Client.AspNetCore` | Sends ASP.NET Core Identity's email (confirmation links, password resets) through Postilio. |
 
 Both target .NET 10, are trimming- and native-AOT-compatible, and depend on nothing but
@@ -164,6 +164,7 @@ An error answer throws a `PostilioException`, or a subclass per status:
 | 403 | `PostilioPermissionException` |
 | 404 | `PostilioNotFoundException` |
 | 409 | `PostilioConflictException` |
+| 410 | `PostilioException`: the content of a received message went (`inbound_content_deleted`) |
 | 413 | `PostilioException`: the message is too large (`message_too_large`, `message_too_large_for_recipients`, `payload_too_large`) |
 | 422 | `PostilioUnprocessableException` |
 | 429 | `PostilioRateLimitException`, with `RetryAfter` |
@@ -276,6 +277,48 @@ An `inbound.received.v1` event (inbound mail, an invite-only preview) is read in
 headers, text and html, attachment metadata, and the SPF/DKIM/DMARC results; `webhook.Data` is empty then. It is
 untrusted input: trust `Inbound.From` only when `Inbound.Auth.Dmarc?.Result` is `pass`, and never show `Inbound.Html`
 without sanitizing it.
+
+## Inbound mail
+
+Postilio can receive mail for you, in an invite-only preview: until your organization takes part, these calls throw a
+`PostilioPermissionException` (`inbound_not_in_plan`). Reading needs the `inbound:read` scope, changing
+`inbound:manage`. Add a receiving domain, publish its records, and route its addresses to a webhook endpoint:
+
+```csharp
+var domain = await postilio.AddReceivingDomainAsync(new CreateInboundDomainRequest { Name = "inbound.example.com" }, ct);
+foreach (var record in domain.Records)
+{
+    Console.WriteLine($"{record.Type} {record.Name} → {record.Value}");
+}
+
+await postilio.CreateInboundRouteAsync(new CreateInboundRouteRequest
+{
+    DomainId = domain.Id,
+    Match = InboundRouteMatches.Exact,
+    Value = "support", // support@inbound.example.com
+    Action = InboundRouteActions.Webhook,
+    EndpointId = endpointId,
+}, ct);
+```
+
+The event has the attachments' metadata; download the content while it is kept (24 hours after delivery, 4 days at most):
+
+```csharp
+foreach (var attachment in inbound.Attachments)
+{
+    try
+    {
+        var bytes = await postilio.GetInboundAttachmentAsync(inbound.InboundId, attachment.Index, ct);
+    }
+    catch (PostilioException e) when (e.ErrorCode == PostilioErrorCodes.InboundContentDeleted)
+    {
+        // gone: never retry it
+    }
+}
+```
+
+`GetInboundRawAsync` downloads the message as it arrived, `ListInboundMessagesAsync` and `GetInboundMessageAsync` read what
+was received, and `RedeliverInboundMessageAsync` sends the event once more. Nothing is scanned for viruses.
 
 ## ASP.NET Core Identity
 

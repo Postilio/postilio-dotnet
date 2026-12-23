@@ -18,6 +18,9 @@ public static class PostilioErrorCodes
     /// <summary>403: the key's project is paused or suspended; your other projects keep sending.</summary>
     public const string ProjectSuspended = "project_suspended";
 
+    /// <summary>403: inbound mail is not available to your organization.</summary>
+    public const string InboundNotInPlan = "inbound_not_in_plan";
+
     /// <summary>409: the Idempotency-Key was used for another request in the last 24 hours.</summary>
     public const string IdempotencyKeyReusedWithDifferentRequest = "idempotency_key_reused_with_different_request";
 
@@ -47,6 +50,33 @@ public static class PostilioErrorCodes
 
     /// <summary>409: the project's scheduled messages would hold more than 256 MB together.</summary>
     public const string ScheduledSizeLimitReached = "scheduled_size_limit_reached";
+
+    /// <summary>409: the project has this receiving domain already.</summary>
+    public const string InboundDomainExists = "inbound_domain_exists";
+
+    /// <summary>409: another project holds this receiving domain.</summary>
+    public const string InboundDomainTaken = "inbound_domain_taken";
+
+    /// <summary>409: the name has MX records of another party; the message names them. Confirm to go ahead.</summary>
+    public const string InboundDomainHasMx = "inbound_domain_has_mx";
+
+    /// <summary>409: your organization or project has the receiving domains it may have.</summary>
+    public const string InboundDomainLimitReached = "inbound_domain_limit_reached";
+
+    /// <summary>409: the domain has a route for this pattern already.</summary>
+    public const string InboundRouteExists = "inbound_route_exists";
+
+    /// <summary>409: the project has 100 inbound routes.</summary>
+    public const string InboundRouteLimitReached = "inbound_route_limit_reached";
+
+    /// <summary>409: the received message's route stores mail, has no endpoint any more, or was deleted.</summary>
+    public const string InboundRouteHasNoEndpoint = "inbound_route_has_no_endpoint";
+
+    /// <summary>409: the received message is still being processed.</summary>
+    public const string InboundStillProcessing = "inbound_still_processing";
+
+    /// <summary>410: the received message's content went; never retry it.</summary>
+    public const string InboundContentDeleted = "inbound_content_deleted";
 
     /// <summary>413: the message is over 10 MB, attachments included.</summary>
     public const string MessageTooLarge = "message_too_large";
@@ -83,6 +113,18 @@ public static class PostilioErrorCodes
 
     /// <summary>422: removing a complaint from the suppression list needs a reason.</summary>
     public const string ReasonRequired = "reason_required";
+
+    /// <summary>422: the receiving domain is a name of Postilio's own.</summary>
+    public const string InboundDomainReserved = "inbound_domain_reserved";
+
+    /// <summary>422: the route's domain is not a receiving domain of the project.</summary>
+    public const string InboundDomainNotFound = "inbound_domain_not_found";
+
+    /// <summary>422: the route's endpoint is not a webhook endpoint of the project.</summary>
+    public const string WebhookEndpointNotFound = "webhook_endpoint_not_found";
+
+    /// <summary>422: the endpoint is a test endpoint and the route a live one, or the other way round.</summary>
+    public const string WebhookEndpointModeMismatch = "webhook_endpoint_mode_mismatch";
 
     /// <summary>429: in the sandbox, the day's recipients are used up.</summary>
     public const string SandboxDailyLimitReached = "sandbox_daily_limit_reached";
