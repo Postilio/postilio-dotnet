@@ -22,13 +22,9 @@ public sealed class SpecTests
     private static readonly HashSet<string> Extensions = ["HttpValidationProblemDetails.traceId"];
     private static readonly NullabilityInfoContext Nullability = new();
 
-    // The inbound API is in an invite-only preview and may still change; the client follows once it opens (POS-351).
-    private const string DeferredPathPrefix = "/v1/inbound";
-    private static readonly HashSet<string> DeferredSchemas =
-    [
-        "CreateInboundDomainRequest", "CreateInboundRouteRequest", "InboundDomainList", "InboundDomainResponse", "InboundMessageDetail",
-        "InboundMessageList", "InboundMessageResponse", "InboundRouteList", "InboundRouteResponse", "JsonElement", "UpdateInboundRouteRequest",
-    ];
+    // The spec leaves a received message's content open; the inbound guide says it is the data of its webhook event.
+    private const string OpenSchema = "JsonElement";
+    private const string OpenSchemaType = "InboundReceivedData";
 
     [Fact]
     public void Copy_MatchesItsFingerprint()
@@ -41,7 +37,7 @@ public sealed class SpecTests
     [Fact]
     public void Client_HasOneMethodPerOperation()
     {
-        var operations = Spec["paths"]?.AsObject().Where(p => !p.Key.StartsWith(DeferredPathPrefix, StringComparison.Ordinal))
+        var operations = Spec["paths"]?.AsObject()
             .SelectMany(p => p.Value?.AsObject() ?? []).Select(o => (string?)o.Value?["operationId"]).Order();
         var methods = typeof(PostilioClient).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(m => m.Name[..^"Async".Length]).Distinct().Order();
@@ -49,7 +45,7 @@ public sealed class SpecTests
         Assert.Equal(operations, methods);
     }
 
-    public static TheoryData<string> SchemaNames() => [.. Schemas.Select(s => s.Key).Where(s => !DeferredSchemas.Contains(s))];
+    public static TheoryData<string> SchemaNames() => [.. Schemas.Select(s => s.Key).Where(s => s != OpenSchema)];
 
     [Theory, MemberData(nameof(SchemaNames))]
     public void Schema_HasATypeWithTheSameFields(string schema)
@@ -124,7 +120,8 @@ public sealed class SpecTests
         var reference = (string?)field["$ref"] ?? field["oneOf"]?.AsArray().Select(o => (string?)o?["$ref"]).FirstOrDefault(r => r is not null);
         if (reference is not null)
         {
-            return clrType.Name == reference.Split('/')[^1];
+            var schema = reference.Split('/')[^1];
+            return clrType.Name == (schema == OpenSchema ? OpenSchemaType : schema);
         }
         return ((string?)field["type"], (string?)field["format"]) switch
         {
@@ -134,6 +131,7 @@ public sealed class SpecTests
             ("integer", "int16") => clrType == typeof(short),
             ("integer", "int32") => clrType == typeof(int),
             ("integer", _) => clrType == typeof(long),
+            ("number", _) => clrType == typeof(double),
             ("boolean", _) => clrType == typeof(bool),
             ("array", _) => clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)
                 && Matches(field["items"] ?? new JsonObject(), clrType.GetGenericArguments()[0]),

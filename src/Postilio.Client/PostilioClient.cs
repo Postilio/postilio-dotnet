@@ -221,6 +221,109 @@ public sealed class PostilioClient
     public Task RetryWebhookDeliveryAsync(Guid id, Guid deliveryId, CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Post, $"v1/webhooks/{id}/deliveries/{deliveryId}/retry", null, cancellationToken);
 
+    /// <summary>Lists the project's receiving domains. Needs <c>inbound:read</c> or <c>inbound:manage</c>.</summary>
+    public Task<InboundDomainList> ListReceivingDomainsAsync(CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Get, "v1/inbound/domains", null, PostilioJsonContext.Default.InboundDomainList, cancellationToken);
+
+    /// <summary>
+    /// Adds a receiving domain; the answer lists the DNS records to create. Needs <c>inbound:manage</c>. A name with MX records of another party
+    /// throws a <see cref="PostilioConflictException"/> (<c>inbound_domain_has_mx</c>) unless the request confirms it.
+    /// </summary>
+    public Task<InboundDomainResponse> AddReceivingDomainAsync(CreateInboundDomainRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return SendAsync(HttpMethod.Post, "v1/inbound/domains", Json(request, PostilioJsonContext.Default.CreateInboundDomainRequest),
+            PostilioJsonContext.Default.InboundDomainResponse, cancellationToken);
+    }
+
+    /// <summary>Gets a receiving domain. Needs <c>inbound:read</c> or <c>inbound:manage</c>.</summary>
+    public Task<InboundDomainResponse> GetReceivingDomainAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Get, $"v1/inbound/domains/{id}", null, PostilioJsonContext.Default.InboundDomainResponse, cancellationToken);
+
+    /// <summary>Removes a receiving domain: mail to it is refused from then on. Needs <c>inbound:manage</c>.</summary>
+    public Task RemoveReceivingDomainAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Delete, $"v1/inbound/domains/{id}", null, cancellationToken);
+
+    /// <summary>Checks a receiving domain's DNS now, once a minute at most. Needs <c>inbound:manage</c>.</summary>
+    public Task<InboundDomainResponse> CheckReceivingDomainAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Post, $"v1/inbound/domains/{id}/check", null, PostilioJsonContext.Default.InboundDomainResponse, cancellationToken);
+
+    /// <summary>Lists the project's inbound routes. Needs <c>inbound:read</c> or <c>inbound:manage</c>.</summary>
+    public Task<InboundRouteList> ListInboundRoutesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Get, "v1/inbound/routes", null, PostilioJsonContext.Default.InboundRouteList, cancellationToken);
+
+    /// <summary>Adds an inbound route: which addresses of a receiving domain take mail, and where it goes. Needs <c>inbound:manage</c>.</summary>
+    public Task<InboundRouteResponse> CreateInboundRouteAsync(CreateInboundRouteRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return SendAsync(HttpMethod.Post, "v1/inbound/routes", Json(request, PostilioJsonContext.Default.CreateInboundRouteRequest),
+            PostilioJsonContext.Default.InboundRouteResponse, cancellationToken);
+    }
+
+    /// <summary>Gets an inbound route. Needs <c>inbound:read</c> or <c>inbound:manage</c>.</summary>
+    public Task<InboundRouteResponse> GetInboundRouteAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Get, $"v1/inbound/routes/{id}", null, PostilioJsonContext.Default.InboundRouteResponse, cancellationToken);
+
+    /// <summary>Changes an inbound route; what the request leaves null stays as it is. Needs <c>inbound:manage</c>.</summary>
+    public Task<InboundRouteResponse> UpdateInboundRouteAsync(Guid id, UpdateInboundRouteRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return SendAsync(HttpMethod.Patch, $"v1/inbound/routes/{id}", Json(request, PostilioJsonContext.Default.UpdateInboundRouteRequest),
+            PostilioJsonContext.Default.InboundRouteResponse, cancellationToken);
+    }
+
+    /// <summary>Removes an inbound route: its addresses are refused from then on. Needs <c>inbound:manage</c>.</summary>
+    public Task DeleteInboundRouteAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Delete, $"v1/inbound/routes/{id}", null, cancellationToken);
+
+    /// <summary>
+    /// Lists received messages, newest first, without their content. Needs <c>inbound:read</c> or <c>inbound:manage</c>. A key sees the
+    /// messages of its own mode. For the next page pass the answer's <see cref="InboundMessageList.Next"/> as <paramref name="before"/>.
+    /// </summary>
+    /// <param name="status">See <see cref="InboundMessageStatuses"/>.</param>
+    /// <param name="route">Only the messages of this route.</param>
+    /// <param name="before">The <see cref="InboundMessageList.Next"/> of the previous page.</param>
+    /// <param name="limit">1 to 100; 50 by default.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task<InboundMessageList> ListInboundMessagesAsync(string? status = null, Guid? route = null, Guid? before = null, int? limit = null, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Get, "v1/inbound/messages" + Query(("status", status), ("route", route?.ToString()), ("before", before?.ToString()), ("limit", limit?.ToString(CultureInfo.InvariantCulture))),
+            null, PostilioJsonContext.Default.InboundMessageList, cancellationToken);
+
+    /// <summary>Gets a received message, with the data of its event while the content is kept. Needs <c>inbound:read</c> or <c>inbound:manage</c>.</summary>
+    public Task<InboundMessageDetail> GetInboundMessageAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Get, $"v1/inbound/messages/{id}", null, PostilioJsonContext.Default.InboundMessageDetail, cancellationToken);
+
+    /// <summary>
+    /// Downloads an attachment into memory. Needs <c>inbound:read</c> or <c>inbound:manage</c>. Nothing is scanned for viruses. Once the
+    /// content went it throws a <see cref="PostilioException"/> with status 410 (<c>inbound_content_deleted</c>): never retry that.
+    /// </summary>
+    /// <param name="id">The received message.</param>
+    /// <param name="index">The attachment's <see cref="Webhooks.InboundAttachment.Index"/>.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task<byte[]> GetInboundAttachmentAsync(Guid id, int index, CancellationToken cancellationToken = default) =>
+        DownloadAsync(string.Create(CultureInfo.InvariantCulture, $"v1/inbound/messages/{id}/attachments/{index}"), cancellationToken);
+
+    /// <summary>
+    /// Downloads a message as it arrived (<c>message/rfc822</c>) into memory. Needs <c>inbound:read</c> or <c>inbound:manage</c>. Once the
+    /// content went it throws a <see cref="PostilioException"/> with status 410 (<c>inbound_content_deleted</c>): never retry that.
+    /// </summary>
+    public Task<byte[]> GetInboundRawAsync(Guid id, CancellationToken cancellationToken = default) =>
+        DownloadAsync($"v1/inbound/messages/{id}/raw", cancellationToken);
+
+    /// <summary>Sends a received message's event once more, now, to the endpoint its route has today, with the same id and body. Needs <c>inbound:manage</c>.</summary>
+    public Task RedeliverInboundMessageAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Post, $"v1/inbound/messages/{id}/redeliver", null, cancellationToken);
+
+    /// <summary>Deletes a received message's content now instead of when it expires; the metadata stays. Needs <c>inbound:manage</c>.</summary>
+    public Task DeleteInboundContentAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Delete, $"v1/inbound/messages/{id}/content", null, cancellationToken);
+
+    private async Task<byte[]> DownloadAsync(string path, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, path, null, null, cancellationToken).ConfigureAwait(false);
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, HttpContent? content, JsonTypeInfo<T> answer, CancellationToken cancellationToken, string? idempotencyKey = null)
     {
         using var response = await SendAsync(method, path, content, idempotencyKey, cancellationToken).ConfigureAwait(false);
